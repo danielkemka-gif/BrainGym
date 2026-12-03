@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Eye, EyeOff, Mail, RefreshCw, CheckCircle2, User, Lock, AlertCircle } from "lucide-react";
 import Link from "next/link";
 
 export function SignupForm({ refCode }: { refCode?: string | null }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,15 +18,26 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isExistingAccount, setIsExistingAccount] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendStatus, setResendStatus] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+
+  useEffect(() => {
+    const emailParam = searchParams.get("email");
+    if (emailParam) {
+      setEmail(emailParam);
+    }
+  }, [searchParams]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
     setError(null);
+    setSuccessMsg(null);
     setIsExistingAccount(false);
 
     const trimmedName = fullName.trim();
@@ -52,6 +64,7 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
       return;
     }
 
+    submittingRef.current = true;
     setLoading(true);
 
     // Save referral code in cookie for robust attribution
@@ -112,6 +125,7 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
             });
 
             if (!signInErr) {
+              setSuccessMsg("Your Akuche account has been created successfully.");
               // Set flag indicating first-time account registration for PWA install prompt
               try {
                 sessionStorage.setItem("akuche_just_registered", "true");
@@ -122,6 +136,7 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
           } else if (apiData.isExisting) {
             setIsExistingAccount(true);
             setError("An account with this email already exists. Please sign in.");
+            submittingRef.current = false;
             setLoading(false);
             return;
           } else if (apiData.error) {
@@ -130,14 +145,16 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
               apiMsg.includes("trouble connecting") ||
               apiMsg.includes("failed to fetch") ||
               apiMsg.includes("network") ||
-              apiMsg.includes("enotfound")
+              apiMsg.includes("enotfound") ||
+              apiMsg.includes("missing supabase")
             ) {
               setError(
-                "We're having trouble connecting to Akuche right now. Your internet connection or our service may be temporarily unavailable. Please try again shortly."
+                "We couldn't connect to Akuche. Please check your internet connection."
               );
             } else {
               setError(apiData.error);
             }
+            submittingRef.current = false;
             setLoading(false);
             return;
           }
@@ -155,7 +172,7 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
 
         if (isNetworkFailure) {
           setError(
-            "We're having trouble connecting to Akuche right now. Your internet connection or our service may be temporarily unavailable. Please try again shortly."
+            "We couldn't connect to Akuche. Please check your internet connection."
           );
         } else if (msg.includes("rate limit") || msg.includes("too many requests")) {
           setError("Too many signup attempts. Please wait a moment or try Google sign-in.");
@@ -164,6 +181,7 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
         } else {
           setError(authError.message);
         }
+        submittingRef.current = false;
         setLoading(false);
         return;
       }
@@ -172,12 +190,14 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
       if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
         setIsExistingAccount(true);
         setError("An account with this email already exists. Please sign in or reset your password.");
+        submittingRef.current = false;
         setLoading(false);
         return;
       }
 
       // If auto-confirm is enabled and session is present, go straight to onboarding/dashboard
       if (data?.session?.user) {
+        setSuccessMsg("Your Akuche account has been created successfully.");
         try {
           sessionStorage.setItem("akuche_just_registered", "true");
         } catch {}
@@ -198,12 +218,13 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
 
       if (isDnsOrNetwork) {
         setError(
-          "We're having trouble connecting to Akuche right now. Your internet connection or our service may be temporarily unavailable. Please try again shortly."
+          "We couldn't connect to Akuche. Please check your internet connection."
         );
       } else {
         setError(err?.message || "Connection error. Please try again.");
       }
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   }
@@ -405,6 +426,14 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
         )}
       </div>
 
+      {/* Success Display */}
+      {successMsg && (
+        <div className="rounded-xl bg-emerald-500/10 p-3 sm:p-4 text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-2 font-semibold">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
       {/* Error Display */}
       {error && (
         <div className="rounded-xl bg-destructive/10 p-3 sm:p-4 text-xs sm:text-sm text-destructive border border-destructive/20 space-y-2">
@@ -412,7 +441,7 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <p className="flex-1 leading-relaxed">{error}</p>
           </div>
-          {error.includes("trouble connecting") && (
+          {error.includes("connect") && (
             <div className="pt-1">
               <button
                 type="submit"

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Eye, EyeOff, RefreshCw, Mail, Lock, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, RefreshCw, Mail, Lock, AlertCircle, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 
 export function LoginForm({ refCode }: { refCode?: string | null }) {
@@ -12,24 +12,28 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isUnconfirmed, setIsUnconfirmed] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
+  const [isExpiredLink, setIsExpiredLink] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   const effectiveRef = refCode || searchParams.get("ref");
 
   useEffect(() => {
     const errorParam = searchParams.get("error");
+    const errorCode = searchParams.get("error_code");
     const errorDesc = searchParams.get("error_description");
     const emailParam = searchParams.get("email");
     if (emailParam) {
       setEmail(emailParam);
     }
-    if (errorParam || errorDesc) {
-      const fullError = (errorDesc || errorParam || "").toLowerCase();
+    if (errorParam || errorDesc || errorCode) {
+      const fullError = (errorDesc || errorCode || errorParam || "").toLowerCase();
       if (fullError.includes("access_denied") || fullError.includes("cancelled")) {
         setError("Google sign-in was cancelled. Tap Continue with Google again or sign in with your email below.");
       } else if (
@@ -38,6 +42,9 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
         fullError.includes("user already registered")
       ) {
         setError("An account already exists with this email address. Please enter your password below to sign in.");
+      } else if (fullError.includes("otp_expired") || fullError.includes("link_expired") || fullError.includes("expired")) {
+        setIsExpiredLink(true);
+        setError("This sign-in or password reset link has expired. Request a new one.");
       } else if (errorParam === "auth_callback_error") {
         setError("Sign-in link expired or could not be verified. Please try signing in again.");
       } else {
@@ -48,9 +55,13 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError(null);
+    setSuccessMsg(null);
     setIsUnconfirmed(false);
     setIsNotFound(false);
+    setIsExpiredLink(false);
     setResendMessage(null);
     setLoading(true);
 
@@ -81,7 +92,7 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
 
         if (isNetworkFailure) {
           setError(
-            "We're having trouble connecting to Akuche right now. Your internet connection or our service may be temporarily unavailable. Please try again shortly."
+            "We couldn't connect to Akuche. Please check your internet connection."
           );
         } else if (msg.includes("email not confirmed")) {
           setIsUnconfirmed(true);
@@ -91,20 +102,22 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
           msg.includes("invalid_grant") ||
           msg.includes("invalid_credentials")
         ) {
-          setError("Your email or password is incorrect. Please check your details and try again.");
+          setError("Your email or password is incorrect. Please try again.");
         } else if (msg.includes("user not found")) {
           setIsNotFound(true);
           setError("No account found with this email. Would you like to create one?");
         } else if (msg.includes("rate limit") || msg.includes("too many")) {
           setError("Too many sign-in attempts. Please wait a minute before trying again.");
         } else {
-          setError("Your email or password is incorrect. Please check your details and try again.");
+          setError("Your email or password is incorrect. Please try again.");
         }
+        submittingRef.current = false;
         setLoading(false);
         return;
       }
 
       if (data?.session?.user) {
+        setSuccessMsg("Welcome back to Akuche!");
         // Attribute referral if present
         if (effectiveRef) {
           try {
@@ -147,12 +160,13 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
 
       if (isDnsOrNetwork) {
         setError(
-          "We're having trouble connecting to Akuche right now. Your internet connection or our service may be temporarily unavailable. Please try again shortly."
+          "We couldn't connect to Akuche. Please check your internet connection."
         );
       } else {
-        setError(err?.message || "Invalid email or password. Please try again.");
+        setError("Your email or password is incorrect. Please try again.");
       }
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   }
@@ -249,13 +263,20 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
         </div>
       </div>
 
+      {successMsg && (
+        <div className="rounded-xl bg-emerald-500/10 p-3 sm:p-4 text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-2 font-semibold">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
       {error && (
         <div className="rounded-xl bg-destructive/10 p-3 sm:p-4 text-xs sm:text-sm text-destructive border border-destructive/20 space-y-2">
           <div className="flex items-start gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <p className="flex-1 leading-relaxed">{error}</p>
           </div>
-          {error.includes("trouble connecting") && (
+          {error.includes("connect") && (
             <div className="pt-1">
               <button
                 type="submit"
@@ -264,6 +285,16 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
                 <RefreshCw className="h-3.5 w-3.5" />
                 Retry connection
               </button>
+            </div>
+          )}
+          {isExpiredLink && (
+            <div className="pt-1">
+              <Link
+                href="/forgot-password"
+                className="inline-flex items-center gap-1.5 font-bold text-primary hover:underline text-xs"
+              >
+                Request a new password reset link →
+              </Link>
             </div>
           )}
           {isUnconfirmed && (

@@ -51,6 +51,7 @@ export async function GET(request: NextRequest) {
     const type = searchParams.get("type") as EmailOtpType | null;
     const next = searchParams.get("next");
     const errorParam = searchParams.get("error");
+    const errorCode = searchParams.get("error_code");
     const errorDesc = searchParams.get("error_description");
     const pendingRef = request.cookies.get("pending_ref")?.value ?? null;
     const refCode =
@@ -58,11 +59,18 @@ export async function GET(request: NextRequest) {
       (pendingRef ? decodeURIComponent(pendingRef) : null);
 
     const safeOrigin = resolveRequestOrigin(request, origin);
+    const isRecoveryFlow = type === "recovery" || next === "/reset-password";
 
-    // If OAuth provider or Supabase explicitly returned an error (e.g. access_denied)
-    if (errorParam || errorDesc) {
+    // If OAuth provider or Supabase explicitly returned an error (e.g. access_denied or otp_expired)
+    if (errorParam || errorDesc || errorCode) {
+      if (isRecoveryFlow) {
+        const failResponse = NextResponse.redirect(`${safeOrigin}/reset-password?error=link_expired`);
+        failResponse.cookies.set("pending_ref", "", { path: "/", maxAge: 0 });
+        return failResponse;
+      }
       const failParams = new URLSearchParams();
       if (errorParam) failParams.set("error", errorParam);
+      if (errorCode) failParams.set("error_code", errorCode);
       if (errorDesc) failParams.set("error_description", errorDesc);
       const failResponse = NextResponse.redirect(`${safeOrigin}/login?${failParams.toString()}`);
       failResponse.cookies.set("pending_ref", "", { path: "/", maxAge: 0 });
@@ -139,7 +147,7 @@ export async function GET(request: NextRequest) {
           }
         }
 
-        // Check or initialize profile safely with upsert
+        // Check or initialize profile safely with upsert (never overwrite existing profile data!)
         const { data: profile } = await supabase
           .from("profiles")
           .select("id, onboarding_complete")
@@ -168,7 +176,7 @@ export async function GET(request: NextRequest) {
 
         // Determine destination target
         let targetPath = "/dashboard";
-        if (type === "recovery") {
+        if (isRecoveryFlow) {
           targetPath = "/reset-password";
         } else if (next && next.startsWith("/") && !next.startsWith("//")) {
           targetPath = next;
@@ -186,6 +194,12 @@ export async function GET(request: NextRequest) {
     }
 
     // Auth verification failed or no code/token provided
+    if (isRecoveryFlow) {
+      const failResponse = NextResponse.redirect(`${safeOrigin}/reset-password?error=link_expired`);
+      failResponse.cookies.set("pending_ref", "", { path: "/", maxAge: 0 });
+      return failResponse;
+    }
+
     const failParams = new URLSearchParams();
     failParams.set("error", "auth_callback_error");
     if (failureDetail) {

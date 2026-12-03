@@ -3,11 +3,11 @@
  * Single Source of Truth across Desktop, Tablet, Smartphone (WAP) and Installed PWA.
  */
 
-export const AKUCHE_APP_VERSION = "24.0.0";
-export const AKUCHE_BUILD_ID = "2026.11.22-v24.0-mobile-network-first";
-export const AKUCHE_SW_CACHE_VERSION = "akuche-v24-mobile-network-first";
+export const AKUCHE_APP_VERSION = "25.0.0";
+export const AKUCHE_BUILD_ID = "2026.12.03-v25.0-mobile-auth-fix";
+export const AKUCHE_SW_CACHE_VERSION = "akuche-v25-mobile-auth-fix";
 export const AKUCHE_RELEASE_CHANNEL = "personal-intelligence-platform";
-export const AKUCHE_BUILD_DATE = "2026-11-22";
+export const AKUCHE_BUILD_DATE = "2026-12-03";
 
 export interface AkucheVersionInfo {
   version: string;

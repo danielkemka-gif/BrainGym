@@ -105,7 +105,11 @@ export function MagicLinkForm({ refCode }: { refCode?: string | null }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
         />
       </div>
 

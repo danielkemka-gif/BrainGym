@@ -125,10 +125,16 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
           .maybeSingle();
 
         const redirectParam = searchParams.get("redirect");
-        const destination = redirectParam || (!profile || !profile.onboarding_complete ? "/onboarding" : "/dashboard");
+        const safeRedirect =
+          redirectParam && redirectParam.startsWith("/") && !redirectParam.startsWith("//")
+            ? redirectParam
+            : null;
+        const destination =
+          safeRedirect || (!profile || !profile.onboarding_complete ? "/onboarding" : "/dashboard");
 
-        router.push(destination);
-        router.refresh();
+        // Full navigation ensures fresh Supabase auth cookies are immediately sent on mobile Safari/Chrome
+        window.location.assign(destination);
+        return;
       }
     } catch (err: any) {
       console.error("Login attempt error:", err);
@@ -196,7 +202,10 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
           onChange={(e) => setEmail(e.target.value)}
           required
           autoComplete="email"
-          className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
         />
       </div>
 
@@ -226,7 +235,7 @@ export function LoginForm({ refCode }: { refCode?: string | null }) {
             required
             minLength={6}
             autoComplete="current-password"
-            className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 pr-11 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
+            className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 pr-11 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
           />
           <button
             type="button"

@@ -1,5 +1,5 @@
 /**
- * AKUCHE RESILIENT MOBILE PWA SERVICE WORKER — v24
+ * AKUCHE RESILIENT MOBILE PWA SERVICE WORKER â€” v24
  *
  * Engineered for 100% reliable mobile browser & Android WebAPK startup:
  * - Natural Network-First HTML navigations without premature timeouts
@@ -11,7 +11,7 @@
  * - Background push notifications and notification deep-linking
  */
 
-const CACHE_VERSION = 'akuche-v24-mobile-network-first';
+const CACHE_VERSION = 'akuche-v25-mobile-auth-fix';
 const STATIC_CACHE = `akuche-static-${CACHE_VERSION}`;
 const DYNAMIC_CACHE = `akuche-dynamic-${CACHE_VERSION}`;
 
@@ -38,7 +38,7 @@ const OFFLINE_FALLBACK_HTML = `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Akuche — Offline</title>
+  <title>Akuche â€” Offline</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -185,6 +185,8 @@ self.addEventListener('fetch', (event) => {
   // Bypass external APIs (Supabase, Paystack, AI providers, Google fonts)
   if (
     url.hostname.includes('supabase.co') ||
+    url.hostname.includes('accounts.google.com') ||
+    url.hostname.includes('googleapis.com') ||
     url.hostname.includes('paystack.co') ||
     url.hostname.includes('openai.com') ||
     url.hostname.includes('anthropic.com') ||
@@ -195,6 +197,7 @@ self.addEventListener('fetch', (event) => {
 
   // Bypass internal API routes and RSC flight payload data requests
   const isApiRoute = url.pathname.startsWith('/api/');
+  const isAuthRoute = url.pathname.startsWith('/auth/') || url.pathname === '/login' || url.pathname === '/signup' || url.pathname === '/forgot-password' || url.pathname === '/reset-password';
   const isRscRequest =
     request.headers.get('RSC') === '1' ||
     request.headers.get('Next-Router-State-Tree') !== null ||
@@ -206,7 +209,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname === '/manifest.json' ||
     url.pathname === '/manifest.webmanifest';
 
-  if (isApiRoute || isRscRequest || isSwOrManifest) {
+  if (isApiRoute || isAuthRoute || isRscRequest || isSwOrManifest) {
     return;
   }
 

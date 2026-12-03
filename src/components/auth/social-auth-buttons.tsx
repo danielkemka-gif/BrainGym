@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getSiteUrl } from "@/lib/site-url";
+import { AlertCircle, ExternalLink } from "lucide-react";
 
 function GoogleIcon() {
   return (
@@ -27,6 +28,14 @@ function GoogleIcon() {
   );
 }
 
+function detectInAppBrowser(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  return /FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat|TikTok|BytedanceWebview|Twitter|LinkedInApp|; wv\)/i.test(
+    ua
+  );
+}
+
 export function SocialAuthButtons({
   redirectTo,
   refCode,
@@ -36,13 +45,50 @@ export function SocialAuthButtons({
 }) {
   const [loading, setLoading] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
+  const [isInAppBrowser, setIsInAppBrowser] = useState(false);
+
+  useEffect(() => {
+    setIsInAppBrowser(detectInAppBrowser());
+  }, []);
 
   async function handleOAuth(provider: "google") {
     setError(null);
     setLoading((prev) => ({ ...prev, [provider]: true }));
-    console.log(`Starting ${provider} OAuth with Supabase...`);
 
     try {
+      // 1. Guard against embedded in-app WebViews (WhatsApp/Instagram/Facebook) where Google blocks OAuth
+      if (detectInAppBrowser()) {
+        setError(
+          "Google sign-in is blocked inside in-app browsers (like WhatsApp or Instagram). Tap the browser menu (⋮ or ⋯) and choose \"Open in Chrome\" or \"Open in Safari\", or use Email sign-in below."
+        );
+        setLoading((prev) => ({ ...prev, [provider]: false }));
+        return;
+      }
+
+      // 2. Fast preflight health check so smartphone users are never sent to a dead browser error page
+      try {
+        const statusRes = await fetch("/api/auth/status", { cache: "no-store" });
+        if (statusRes.ok) {
+          const statusData = await statusRes.json();
+          if (statusData.reachable === false) {
+            setError(
+              "Akuche's authentication server is temporarily offline or waking up. Please try again in a moment, or contact support if this persists."
+            );
+            setLoading((prev) => ({ ...prev, [provider]: false }));
+            return;
+          }
+          if (statusData.reachable === true && statusData.googleEnabled === false) {
+            setError(
+              "Google sign-in is currently being enabled on our server. Please use Email sign-in below for immediate access."
+            );
+            setLoading((prev) => ({ ...prev, [provider]: false }));
+            return;
+          }
+        }
+      } catch {
+        // Non-blocking: proceed to OAuth if local preflight fails
+      }
+
       if (refCode) {
         try {
           document.cookie = `pending_ref=${encodeURIComponent(refCode)}; path=/; max-age=900; SameSite=Lax`;
@@ -72,10 +118,11 @@ export function SocialAuthButtons({
         }
       }
 
-      const { data, error } = await supabase.auth.signInWithOAuth({
+      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
           redirectTo: oauthCallback,
+          skipBrowserRedirect: true,
           queryParams: {
             access_type: "offline",
             prompt: "select_account",
@@ -83,16 +130,17 @@ export function SocialAuthButtons({
         },
       });
 
-      if (error) {
-        console.error(`${provider} OAuth error:`, error);
-        const rawMsg = error?.message?.toLowerCase() || "";
+      if (oauthError) {
+        console.error(`${provider} OAuth error:`, oauthError);
+        const rawMsg = oauthError?.message?.toLowerCase() || "";
         let message = "Google sign-in could not be completed. Please try again or use email below.";
         if (rawMsg.includes("provider is not enabled")) {
-          message = "Google sign-in is currently being enabled on our authentication server. In the meantime, you can sign in instantly using email below.";
+          message =
+            "Google sign-in is currently being enabled on our authentication server. In the meantime, you can sign in instantly using email below.";
         } else if (rawMsg.includes("access_denied") || rawMsg.includes("cancelled")) {
           message = "Google sign-in was cancelled. Tap Continue with Google again to proceed.";
-        } else if (error?.message) {
-          message = error.message;
+        } else if (oauthError?.message) {
+          message = oauthError.message;
         }
         setError(message);
         setLoading((prev) => ({ ...prev, [provider]: false }));
@@ -100,15 +148,16 @@ export function SocialAuthButtons({
       }
 
       if (data?.url) {
-        window.location.href = data.url;
+        window.location.assign(data.url);
         return;
       }
 
+      setError("Could not start Google sign-in. Please try again or use email below.");
       setLoading((prev) => ({ ...prev, [provider]: false }));
     } catch (err: any) {
       console.error(`Unexpected ${provider} OAuth error:`, err);
       const isDnsOrNetwork =
-        !navigator.onLine ||
+        (typeof navigator !== "undefined" && !navigator.onLine) ||
         err?.message?.includes("Failed to fetch") ||
         err?.message?.includes("NetworkError") ||
         err?.message?.includes("ENOTFOUND") ||
@@ -125,9 +174,20 @@ export function SocialAuthButtons({
 
   return (
     <div className="flex flex-col gap-2">
+      {isInAppBrowser && !error && (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-700 dark:text-amber-300 leading-relaxed flex items-start gap-2">
+          <ExternalLink className="h-4 w-4 shrink-0 mt-0.5" />
+          <p>
+            For 1-tap Google sign-in, open this page in <strong>Chrome</strong> or{" "}
+            <strong>Safari</strong> (tap the ⋮ or ⋯ menu above).
+          </p>
+        </div>
+      )}
+
       {error && (
-        <div className="rounded-2xl bg-destructive/10 border border-destructive/20 p-3 sm:p-4 text-xs sm:text-sm text-destructive leading-relaxed">
-          {error}
+        <div className="rounded-2xl bg-destructive/10 border border-destructive/20 p-3 sm:p-4 text-xs sm:text-sm text-destructive leading-relaxed flex items-start gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <p className="flex-1">{error}</p>
         </div>
       )}
 

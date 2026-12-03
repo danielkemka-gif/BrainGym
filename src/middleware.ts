@@ -4,10 +4,12 @@ import { updateSession } from "@/lib/supabase/middleware";
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. Immediate early bypass for reset, recovery, static html and diagnostic endpoints
+  // 1. Immediate early bypass for reset, recovery, auth callbacks, static html and diagnostic endpoints
   if (
     pathname === "/api/reset" ||
     pathname.startsWith("/api/reset") ||
+    pathname.startsWith("/api/auth/") ||
+    pathname.startsWith("/auth/callback") ||
     pathname === "/api/version" ||
     pathname === "/reset.html" ||
     pathname === "/offline.html"

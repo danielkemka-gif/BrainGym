@@ -116,8 +116,7 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
               try {
                 sessionStorage.setItem("akuche_just_registered", "true");
               } catch {}
-              router.replace("/dashboard");
-              router.refresh();
+              window.location.assign("/onboarding");
               return;
             }
           } else if (apiData.isExisting) {
@@ -177,13 +176,12 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
         return;
       }
 
-      // If auto-confirm is enabled and session is present, go straight to dashboard
+      // If auto-confirm is enabled and session is present, go straight to onboarding/dashboard
       if (data?.session?.user) {
         try {
           sessionStorage.setItem("akuche_just_registered", "true");
         } catch {}
-        router.replace("/dashboard");
-        router.refresh();
+        window.location.assign("/onboarding");
         return;
       }
 
@@ -306,7 +304,7 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
           onChange={(e) => setFullName(e.target.value)}
           required
           autoComplete="name"
-          className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
+          className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
         />
       </div>
 
@@ -327,7 +325,10 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
           onChange={(e) => setEmail(e.target.value)}
           required
           autoComplete="email"
-          className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
         />
       </div>
 
@@ -350,7 +351,7 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
             required
             minLength={8}
             autoComplete="new-password"
-            className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 pr-11 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
+            className="flex h-12 w-full rounded-xl border border-border bg-background px-4 py-2 pr-11 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
           />
           <button
             type="button"
@@ -383,7 +384,7 @@ export function SignupForm({ refCode }: { refCode?: string | null }) {
             required
             minLength={8}
             autoComplete="new-password"
-            className={`flex h-12 w-full rounded-xl border bg-background px-4 py-2 pr-11 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation ${
+            className={`flex h-12 w-full rounded-xl border bg-background px-4 py-2 pr-11 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation ${
               confirmPassword && password !== confirmPassword
                 ? "border-destructive/60 focus-visible:ring-destructive"
                 : "border-border"
